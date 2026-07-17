@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            background: #1a0b2e url('image_0.png') no-repeat center center fixed;
+            background-size: cover;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: Arial, sans-serif;
+            color: white;
+        }
+
+        .screen {
+            background-color: rgba(0, 0, 0, 0.7);
+            padding: 25px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 450px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        button {
+            margin: 10px 0;
+            padding: 15px;
+            width: 100%;
+            cursor: pointer;
+            background: #444;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background: #666;
+            transform: scale(1.02);
+        }
+
+        button.correct {
+            background: #2ecc71;
+        }
+
+        button.incorrect {
+            background: #e74c3c;
+        }
+
+        button.disabled {
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        h1, h2 {
+            margin-top: 0;
+            color: #00d4ff;
+        }
+
+        .score {
+            font-size: 24px;
+            margin: 15px 0;
+            color: #ffd700;
+        }
+
+        .progress {
+            font-size: 16px;
+            color: #aaa;
+            margin-bottom: 20px;
+        }
+
+        input[type="text"], input[type="number"] {
+            width: 90%;
+            padding: 10px;
+            margin: 8px 0;
+            border: 1px solid #555;
+            border-radius: 5px;
+            background: #222;
+            color: white;
+            font-size: 16px;
+        }
+
+        .question-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            text-align: right;
+        }
+
+        .delete-btn {
+            background: #e74c3c;
+            width: 100%;
+            margin-top: 5px;
+            padding: 8px;
+            font-size: 14px;
+        }
+
+        .end-screen {
+            text-align: center;
+        }
+
+        .end-screen h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+        }
+
+        .final-score {
+            font-size: 32px;
+            color: #ffd700;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+
+<div id="menu" class="screen">
+    <h1>🎯 ברוכים הבאים</h1>
+    <button onclick="showScreen('game')">🎮 התחל משחק</button>
+    <button onclick="showScreen('editor')">✏️ עריכת שאלות</button>
+</div>
+
+<div id="game" class="screen" style="display:none;">
+    <h2>משחק טריוויה</h2>
+    <div class="progress"><span id="progress">1/1</span></div>
+    <div class="score">ניקוד: <span id="score">0</span></div>
+    <h2 id="question">טוען...</h2>
+    <div id="options"></div>
+</div>
+
+<div id="endgame" class="screen end-screen" style="display:none;">
+    <h1>🎉 המשחק הסתיים!</h1>
+    <div class="final-score">ניקוד סופי: <span id="finalScore">0</span></div>
+    <p id="resultMessage"></p>
+    <button onclick="resetGame()">🔄 משחק נוסף</button>
+    <button onclick="showScreen('menu')">🏠 חזרה לתפריט</button>
+</div>
+
+<div id="editor" class="screen" style="display:none;">
+    <h2>✏️ עריכת שאלות</h2>
+    <input type="text" id="newQ" placeholder="שאלה" style="width:90%; padding:5px;"><br>
+    <input type="text" id="newA1" placeholder="תשובה 1" style="width:90%; padding:5px;"><br>
+    <input type="text" id="newA2" placeholder="תשובה 2" style="width:90%; padding:5px;"><br>
+    <input type="text" id="newA3" placeholder="תשובה 3" style="width:90%; padding:5px;"><br>
+    <label>התשובה הנכונה (1, 2, או 3):</label><br>
+    <input type="number" id="correctAnswer" min="1" max="3" value="1" style="width:90%; padding:5px;"><br>
+    <button onclick="addQuestion()">✅ שמור שאלה</button>
+    <button onclick="showScreen('menu')">🏠 חזרה לתפריט</button>
+    
+    <hr style="border-color: #555;">
+    <h3>שאלות קיימות:</h3>
+    <div id="questionsList"></div>
+</div>
+
+<script>
+    let myQuestions = [
+        { q: "מהי בירת ישראל?", a: ["ירושלים", "חיפה", "באר שבע"], correct: 0 },
+        { q: "כמה יבשות יש בעולם?", a: ["6", "7", "8"], correct: 1 },
+        { q: "מהו הכוכב הגדול ביותר?", a: ["שמש", "ל.א", "אלפא קנטאורי"], correct: 0 }
+    ];
+    let currentQ = 0;
+    let currentScore = 0;
+    let answered = false;
+
+    // טוען את השאלות מ-localStorage
+    function loadQuestionsFromStorage() {
+        const stored = localStorage.getItem('triviaQuestions');
+        if (stored) {
+            try {
+                myQuestions = JSON.parse(stored);
+            } catch (e) {
+                console.log('שגיאה בטעינת השאלות');
+            }
+        }
+    }
+
+    // שומר את השאלות ל-localStorage
+    function saveQuestionsToStorage() {
+        localStorage.setItem('triviaQuestions', JSON.stringify(myQuestions));
+    }
+
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(el => el.style.display = 'none');
+        document.getElementById(screenId).style.display = 'block';
+        
+        if (screenId === 'game') { 
+            resetGame();
+            loadQuestion();
+        } else if (screenId === 'editor') {
+            displayQuestionsList();
+        }
+    }
+
+    function loadQuestion() {
+        if (currentQ < myQuestions.length) {
+            answered = false;
+            let item = myQuestions[currentQ];
+            document.getElementById("question").innerHTML = item.q;
+            document.getElementById("progress").innerHTML = (currentQ + 1) + "/" + myQuestions.length;
+            document.getElementById("score").innerHTML = currentScore;
+            
+            let opt = document.getElementById("options");
+            opt.innerHTML = "";
+            
+            item.a.forEach((ans, i) => {
+                let btn = document.createElement("button");
+                btn.innerHTML = ans;
+                btn.id = "btn-" + i;
+                btn.onclick = () => checkAnswer(i, item.correct, btn);
+                opt.appendChild(btn);
+            });
+        } else {
+            endGame();
+        }
+    }
+
+    function checkAnswer(selected, correct, btn) {
+        if (answered) return;
+        answered = true;
+
+        const buttons = document.querySelectorAll('#options button');
+        buttons.forEach(b => b.classList.add('disabled'));
+
+        if (selected === correct) {
+            btn.classList.add('correct');
+            currentScore += 10;
+            document.getElementById("score").innerHTML = currentScore;
+        } else {
+            btn.classList.add('incorrect');
+            document.getElementById("btn-" + correct).classList.add('correct');
+        }
+
+        setTimeout(() => {
+            currentQ++;
+            loadQuestion();
+        }, 1500);
+    }
+
+    function resetGame() {
+        currentQ = 0;
+        currentScore = 0;
+        answered = false;
+    }
+
+    function endGame() {
+        document.getElementById("finalScore").innerHTML = currentScore;
+        let percentage = Math.round((currentScore / (myQuestions.length * 10)) * 100);
+        let message = "";
+        if (percentage === 100) {
+            message = "🏆 מעולה! ענית נכון על הכל!";
+        } else if (percentage >= 80) {
+            message = "⭐ מצוין! ביצועים מרשימים!";
+        } else if (percentage >= 60) {
+            message = "👍 טוב! אתה בדרך הנכונה!";
+        } else {
+            message = "📚 המשך להתרגל, תצליח בפעם הבאה!";
+        }
+        document.getElementById("resultMessage").innerHTML = message;
+        showScreen('endgame');
+    }
+
+    function addQuestion() {
+        let q = document.getElementById("newQ").value.trim();
+        let a = [
+            document.getElementById("newA1").value.trim(),
+            document.getElementById("newA2").value.trim(),
+            document.getElementById("newA3").value.trim()
+        ];
+        let correct = parseInt(document.getElementById("correctAnswer").value) - 1;
+
+        if (q && a[0] && a[1] && a[2]) {
+            myQuestions.push({ q: q, a: a, correct: correct });
+            saveQuestionsToStorage();
+            alert("✅ השאלה נוספה בהצלחה!");
+            document.getElementById("newQ").value = "";
+            document.getElementById("newA1").value = "";
+            document.getElementById("newA2").value = "";
+            document.getElementById("newA3").value = "";
+            document.getElementById("correctAnswer").value = "1";
+            displayQuestionsList();
+        } else {
+            alert("⚠️ אנא מלא את כל השדות!");
+        }
+    }
+
+    function deleteQuestion(index) {
+        if (confirm("האם אתה בטוח שברצונך למחוק שאלה זו?")) {
+            myQuestions.splice(index, 1);
+            saveQuestionsToStorage();
+            displayQuestionsList();
+        }
+    }
+
+    function displayQuestionsList() {
+        let list = document.getElementById("questionsList");
+        list.innerHTML = "";
+        myQuestions.forEach((item, index) => {
+            let div = document.createElement("div");
+            div.className = "question-item";
+            div.innerHTML = `
+                <strong>${index + 1}. ${item.q}</strong><br>
+                <small>✅ תשובה נכונה: ${item.a[item.correct]}</small>
+                <button class="delete-btn" onclick="deleteQuestion(${index})">🗑️ מחק</button>
+            `;
+            list.appendChild(div);
+        });
+    }
+
+    // טוען את השאלות בעת טעינת הדף
+    window.onload = function() {
+        loadQuestionsFromStorage();
+    };
+</script>
+
+</body>
+</html>
